@@ -23,3 +23,4 @@ GitHub push → Webhook → Jenkins → Ansible → EC2 → Nginx
 - Jenkins script errors
 - YAML formatting issues
 - IAM permissions for Ansible
+Build trigger: Poll SCM (every 2 minutes)
