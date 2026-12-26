@@ -1,6 +1,6 @@
 pipeline {
     agent any
-    triggers { githubPush() }
+        triggers { pollSCM('H/2 * * * *') }
     stages {
         stage('Syntax Check') {
             steps { sh 'ansible-playbook --syntax-check playbook.yml' }
