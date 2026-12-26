@@ -1,0 +1,57 @@
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    region: ap-south-1
+  tasks:
+    - name: Upload public key
+      amazon.aws.ec2_key:
+        name: ansible-key
+        region: "{{ region }}"
+        key_material: "{{ lookup('file', '/var/lib/jenkins/.ssh/id_ed25519.pub') }}"
+
+    - name: Create web server
+      amazon.aws.ec2_instance:
+        name: web-server
+        region: "{{ region }}"
+        instance_type: t3.micro
+        image_id: "{{ lookup('amazon.aws.aws_ssm', '/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id', region=region) }}"
+        key_name: ansible-key
+        security_group: web-sg
+        filters:
+          "tag:Name": web-server
+          instance-state-name: [pending, running, stopping, stopped]
+        state: running
+        wait: true
+      register: ec2
+
+    - name: Add server to inventory
+      add_host:
+        name: "{{ ec2.instances[0].private_ip_address }}"
+        groups: web
+        ansible_user: ubuntu
+        ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new"
+
+    - name: Show website address
+      debug:
+        msg: "http://{{ ec2.instances[0].public_ip_address }}"
+
+- hosts: web
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 300
+
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+        update_cache: true
+
+    - name: Start Nginx
+      service:
+        name: nginx
+        state: started
+        enabled: true
